@@ -4,9 +4,6 @@ EliteMentor is a full-stack Learning Management System (LMS) built with Next.js 
 
 Developers can use it as a reference for this stack, and educators can use it as a starting point to self-host a course site with Google sign-in, Stripe checkout, and video lessons.
 
-> [!NOTE]
-> `app/layout.tsx` mounts `<DemoNoticeDialog />`, which shows a demonstration-only modal on first load. Several parts of the app are also unfinished (see [Current limitations](#current-limitations)).
-
 ---
 
 ## Features
