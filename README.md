@@ -2,35 +2,36 @@
 
 EliteMentor is a full-stack Learning Management System (LMS) built with Next.js (App Router), PostgreSQL, Prisma, Better Auth, Stripe, Tigris (S3-compatible storage), and Arcjet.
 
-Developers can use it as a reference for this stack, and educators can use it as a starting point to self-host a course site with Google sign-in, Stripe checkout, and video lessons.
+Developers can use it as a reference for this stack, and educators can use it as a starting point to self-host courses with Google sign-in, Stripe checkout, and video lessons.
 
 ---
 
 ## Features
 
-- Browse `Published` courses at `/courses` and view pricing (in INR), duration, level, category, rich-text descriptions, and expandable chapter/lesson lists at `/courses/[slug]`.
-- Sign in with Google OAuth via Better Auth (`lib/auth.ts`), backed by PostgreSQL sessions and an `admin` role check that restricts `/admin` (non-admins redirect to `/not-admin`).
-- Enroll in courses through Stripe Checkout (`enrollInCourseAction`) and activate `Pending` enrollments from verified `checkout.session.completed` webhook events (`app/api/webhook/stripe/route.ts`).
-- View total signups, enrolled customer counts, course and lesson totals, a 30-day enrollment area chart (Recharts), and recent courses on `/admin`.
-- Create, edit, and delete courses, chapters, and lessons, and reorder chapters and lessons with `@dnd-kit` inside Prisma transactions.
-- Write course descriptions and lesson notes with Tiptap (`@tiptap/react`), stored as JSON strings.
-- Upload course thumbnails (`image/*`, up to 5 MB) and lesson videos (`video/*`, up to 1 GB) from the browser to Tigris via presigned `PUT` URLs (`app/api/s3/upload/route.ts`).
-- View enrolled courses at `/dashboard` and watch HTML5 lesson videos alongside formatted notes at `/dashboard/[slug]/[lessonId]`.
-- Protect routes with Arcjet bot detection in middleware and fixed/sliding-window rate limits on `/api/auth/sign-up`, S3 upload/delete endpoints, course mutations, and enrollment actions.
-- Switch between light and dark themes with Tailwind CSS v4, Shadcn UI / Radix UI, and `next-themes`.
+- Visitors browse `Published` courses at `/courses` and view pricing (in INR), duration, level, category, rich-text descriptions, and expandable chapters and lessons at `/courses/[slug]`.
+- Google OAuth sign-in and PostgreSQL-backed sessions run through Better Auth (`lib/auth.ts`), and `/admin` routes redirect non-admin users (`session.user.role !== "admin"`) to `/not-admin`.
+- Course enrollment (`enrollInCourseAction`) creates or reuses a Stripe customer, records a `Pending` enrollment, and opens Stripe Checkout. Verified `checkout.session.completed` events in `app/api/webhook/stripe/route.ts` mark the enrollment `Active`.
+- `/admin` shows total signups, enrolled customer counts, course and lesson totals, a 30-day enrollment area chart (Recharts), and recent courses.
+- Admins manage courses, chapters, and lessons under `/admin/courses`, and reorder chapters and lessons with `@dnd-kit` inside Prisma transactions.
+- Tiptap (`@tiptap/react`) handles course descriptions and lesson notes, storing them as JSON strings.
+- Course thumbnails (`image/*`, up to 5 MB) and lesson videos (`video/*`, up to 1 GB) upload directly from the browser to Tigris using presigned `PUT` URLs from `app/api/s3/upload/route.ts`.
+- Enrolled students view their courses at `/dashboard` and watch HTML5 lesson videos alongside formatted notes at `/dashboard/[slug]/[lessonId]`.
+- Arcjet bot detection runs globally in `middleware.ts`, and fixed or sliding rate-limit windows protect `/api/auth/sign-up`, `/api/s3/upload`, `/api/s3/delete`, course create/edit/delete actions, and enrollment.
+- Light and dark themes use Tailwind CSS v4, Shadcn UI / Radix UI, and `next-themes`.
 
 ---
 
 ## Current limitations
 
-Address these items before running the app for real students:
+Fix these items before running the app for real students:
 
-- **Demo notice modal**: `DemoNoticeDialog` in `app/layout.tsx` opens on every page load (`sessionStorage` hides it for the rest of the tab session). Remove it from `app/layout.tsx` before deploying.
+- **Demo notice modal**: `DemoNoticeDialog` in `app/layout.tsx` opens on the first visit in each browser tab (stored in `sessionStorage`) to warn that the site is a demo. Remove it from `app/layout.tsx` before deploying.
 - **Hardcoded Stripe Price ID**: `createCourse` in `app/admin/courses/create/actions.ts` creates a Stripe Product and saves `priceId` on `Course`, but `enrollInCourseAction` in `app/(public)/courses/[slug]/actions.ts` passes a hardcoded test Price ID (`price_1TZQ9VGzPtdCxJauY4SKvs1a`) to `stripe.checkout.sessions.create`. Change that line to `course.priceId`.
-- **Course dashboard landing route**: `app/dashboard/[slug]/page.tsx` renders a placeholder `Hello` page instead of opening the first lesson. Visit `/dashboard/<slug>/<lessonId>` directly, or switch lessons from the sidebar inside a lesson view.
-- **Lesson progress tracking**: `LessonProgress` is in `prisma/schema.prisma`, but `CourseSidebar` (`app/dashboard/_components/course-sidebar.tsx`) shows hardcoded progress (`4/10 lessons`, `55% complete`), and the `Mark as complete` button in `app/dashboard/[slug]/[lessonId]/_components/CourseContent.tsx` has no click handler.
-- **Navbar Dashboard link**: In `app/(public)/_components/navbar.tsx`, the `Dashboard` link points to `/admin`. Students open their dashboard at `/dashboard`.
+- **Course dashboard landing route**: `app/dashboard/page.tsx` links enrolled courses to `/dashboard/<slug>`, where `app/dashboard/[slug]/page.tsx` renders a placeholder `Hello` page instead of opening the first lesson. Visit `/dashboard/<slug>/<lessonId>` directly, or switch lessons from the sidebar inside a lesson view.
+- **Lesson progress tracking**: `prisma/schema.prisma` includes a `LessonProgress` model, but `CourseSidebar` (`app/dashboard/_components/course-sidebar.tsx`) displays hardcoded text (`4/10 lessons`, `55% complete`), and the `Mark as complete` button in `app/dashboard/[slug]/[lessonId]/_components/CourseContent.tsx` has no click handler.
+- **Dashboard links point to `/admin`**: The `Dashboard` link in `app/(public)/_components/navbar.tsx` and `app/(public)/_components/user-dropdown.tsx` goes to `/admin`. Students open their dashboard at `/dashboard`.
 - **Email OTP unused on server**: `package.json` includes `resend` and `lib/auth-client.ts` registers `emailOTPClient()`, while `lib/auth.ts` only configures Google OAuth.
+- **Case-mismatched uploader import**: `app/admin/courses/create/page.tsx`, `app/admin/courses/[courseId]/edit/_components/EditCourseForm.tsx`, and `app/admin/courses/[courseId]/[chapterId]/[lessonId]/_components/LessonForm.tsx` import `@/components/file-uploader/uploader` in lowercase, while the file on disk is `components/file-uploader/Uploader.tsx`.
 
 ---
 
@@ -80,12 +81,12 @@ EliteMentor/
 │   ├── globals.css               # Tailwind CSS v4 styles and theme tokens
 │   └── layout.tsx                # Root layout with ThemeProvider, Toaster, and DemoNoticeDialog
 ├── components/
-│   ├── file-uploader/            # Dropzone uploader with XHR progress & S3 delete
+│   ├── file-uploader/            # Dropzone Uploader.tsx with XHR progress & S3 delete
 │   ├── general/                  # Shared UI (DemoNoticeDialog, EmptyState)
 │   ├── rich-text-editor/         # Tiptap editor, menubar, and JSON renderer
 │   ├── sidebar/                  # Admin sidebar, stat cards & Recharts enrollment chart
 │   └── ui/                       # Shadcn UI components
-├── hooks/                        # Custom hooks (S3 URL builder, confetti, sign-out, mobile, tryCatch)
+├── hooks/                        # Custom hooks (S3 URL builder, confetti, sign-out, mobile, try-catch)
 ├── lib/
 │   ├── generated/prisma/         # Generated Prisma Client output directory
 │   ├── arcjet.ts                 # Shared Arcjet client
@@ -100,6 +101,7 @@ EliteMentor/
 │   └── schema.prisma             # PostgreSQL schema
 ├── public/                       # Static assets and logos
 ├── .env.example                  # Environment variable template
+├── LICENSE                       # MIT License
 ├── middleware.ts                 # Arcjet bot detection & /admin session cookie redirect
 ├── next.config.ts                # Image remotePatterns for Tigris
 ├── package.json                  # Dependencies and npm scripts
@@ -112,7 +114,7 @@ EliteMentor/
 
 ### Prerequisites
 
-- Node.js and npm (devDependencies use `@types/node` `^20`)
+- Node.js 20+ and npm
 - A PostgreSQL database (local PostgreSQL or [Neon](https://neon.tech/))
 - A Google Cloud project with OAuth 2.0 credentials
 - A Tigris (or S3-compatible) bucket and access keys
@@ -135,7 +137,7 @@ npm install
 cp .env.example .env
 ```
 
-3. Fill in all 14 variables in `.env` (see [Configuration](#configuration)). `lib/env.ts` validates every variable with `@t3-oss/env-nextjs`, so missing or invalid values will stop the app from building or starting.
+3. Fill in all 14 variables in `.env` (listed under [Configuration](#configuration)). `lib/env.ts` validates every variable with `@t3-oss/env-nextjs`, so missing or invalid values stop the build or server startup.
 
 4. Generate the Prisma client and push the schema to PostgreSQL:
 
@@ -177,7 +179,7 @@ npm run start
 | `AWS_SECRET_ACCESS_KEY`     | Server          | S3 / Tigris secret access key (read by AWS SDK v3)         | Tigris Dashboard → **Access Keys**                    |
 | `AWS_ENDPOINT_URL_S3`       | Server          | S3-compatible endpoint URL                                 | `https://fly.storage.tigris.dev` (Tigris)             |
 | `AWS_ENDPOINT_URL_IAM`      | Server          | IAM endpoint URL for Tigris                                | `https://fly.iam.tigris.dev` (Tigris)                 |
-| `AWS_REGION`                | Server          | Storage region                                             | `auto` for Tigris, or your AWS region                 |
+| `AWS_REGION`                | Server          | Storage region (`lib/s3client.ts` passes `"auto"`)         | `auto` for Tigris, or your AWS region                 |
 | `NEXT_PUBLIC_AWS_S3_BUCKET` | Client & Server | Bucket name used for uploads and media URLs                | Tigris Dashboard → **Buckets**                        |
 | `SSK`                       | Server          | Stripe Secret Key (`sk_test_...` or `sk_live_...`)         | Stripe Dashboard → **Developers → API keys**          |
 | `STRIPE_WEBHOOK_SECRET`     | Server          | Webhook signing secret (`whsec_...`)                       | `stripe listen` output or Stripe **Webhooks**         |
@@ -187,8 +189,8 @@ npm run start
 #### 1. PostgreSQL & Prisma
 
 - Set `DATABASE_URL` in `.env`, then run `npx prisma generate` (writes to `lib/generated/prisma`) and `npx prisma db push`.
-- Main tables in `prisma/schema.prisma`: `user`, `session`, `account`, `verification`, `Course`, `Chapter`, `Lesson`, `Enrollment`, and `LessonProgress`.
-- After signing in once at `/login`, grant yourself admin access by setting `role = 'admin'` on your row in the `user` table (via `npx prisma studio` or SQL).
+- Tables in `prisma/schema.prisma`: `user`, `session`, `account`, `verification`, `Course`, `Chapter`, `Lesson`, `Enrollment`, and `LessonProgress`.
+- After signing in once at `/login`, grant yourself admin access by setting `role = 'admin'` on your row in the `user` table using `npx prisma studio` or SQL.
 
 #### 2. Google OAuth (Better Auth)
 
@@ -200,7 +202,7 @@ npm run start
 
 - Create a bucket in the [Tigris Console](https://console.tigris.dev/).
 - Enable public object read access if serving thumbnails and videos directly via `https://<bucket>.t3.tigrisfiles.io/<key>`.
-- Add a CORS rule allowing `PUT` and `GET` requests from `http://localhost:3000` (and your production domain) with the `Content-Type` header allowed, because the uploader sends files directly to the presigned URL from the browser.
+- Add a CORS rule allowing `PUT` and `GET` requests from `http://localhost:3000` (and your production domain) with the `Content-Type` header allowed, because the browser uploads straight to the presigned URL.
 - If your bucket is not named `em-bucket`, update `images.remotePatterns` in [next.config.ts](next.config.ts) so `next/image` allows `<your-bucket>.t3.tigrisfiles.io`.
 
 #### 4. Stripe payments and webhooks
@@ -245,10 +247,10 @@ npx prisma studio
 
 4. Visit [http://localhost:3000/admin/courses/create](http://localhost:3000/admin/courses/create):
    - Enter a title and click **Generate** to populate the slug.
-   - Add a short description, rich-text description, thumbnail image, category, level, duration (hours), and price (INR).
+   - Fill in the short description, rich-text description, thumbnail image, category, level, duration (hours), and price (INR).
    - Change **Status** from `Draft` to `Published` so the course appears in the public catalog, then click **Create Course**.
 5. On `/admin/courses`, open the edit view for your course, add a chapter, and add at least one lesson (with optional video and lesson notes).
-6. Visit [http://localhost:3000/courses](http://localhost:3000/courses), open the course page, and click **Enroll now** (after replacing the hardcoded Price ID in `app/(public)/courses/[slug]/actions.ts` with `course.priceId`). Complete the Stripe test checkout; the webhook marks the enrollment `Active`, and the course appears under [http://localhost:3000/dashboard](http://localhost:3000/dashboard).
+6. Visit [http://localhost:3000/courses](http://localhost:3000/courses), open the course page, and click **Enroll now** (after replacing the hardcoded Price ID in `app/(public)/courses/[slug]/actions.ts` with `course.priceId`). Complete the Stripe test checkout; the webhook sets the enrollment to `Active`, and the course appears on [http://localhost:3000/dashboard](http://localhost:3000/dashboard).
 
 ---
 
@@ -268,4 +270,4 @@ npx prisma studio
 
 ## License
 
-This project is licensed under the [MIT License](https://opensource.org/licenses/MIT).
+This project is licensed under the [MIT License](LICENSE).
