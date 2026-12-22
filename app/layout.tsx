@@ -4,7 +4,6 @@ import "./globals.css";
 // import { cn } from "@/lib/utils";
 import { ThemeProvider } from "@/components/ui/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
-import { DemoNoticeDialog } from "@/components/general/DemoNoticeDialog";
 
 const fontSans = Google_Sans({
 	subsets: ["latin"],
@@ -28,7 +27,6 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
 		<html lang="en" suppressHydrationWarning>
 			<body className={`h-full flex flex-col ${fontSans.variable} ${fontMono.variable} antialiased`}>
 				<ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
-					<DemoNoticeDialog />
 					{children}
 					<Toaster closeButton />
 				</ThemeProvider>

@@ -25,7 +25,6 @@ Developers can use it as a reference for this stack, and educators can use it as
 
 Fix these items before running the app for real students:
 
-- **Demo notice modal**: `DemoNoticeDialog` in `app/layout.tsx` opens on the first visit in each browser tab (stored in `sessionStorage`) to warn that the site is a demo. Remove it from `app/layout.tsx` before deploying.
 - **Hardcoded Stripe Price ID**: `createCourse` in `app/admin/courses/create/actions.ts` creates a Stripe Product and saves `priceId` on `Course`, but `enrollInCourseAction` in `app/(public)/courses/[slug]/actions.ts` passes a hardcoded test Price ID (`price_1TZQ9VGzPtdCxJauY4SKvs1a`) to `stripe.checkout.sessions.create`. Change that line to `course.priceId`.
 - **Course dashboard landing route**: `app/dashboard/page.tsx` links enrolled courses to `/dashboard/<slug>`, where `app/dashboard/[slug]/page.tsx` renders a placeholder `Hello` page instead of opening the first lesson. Visit `/dashboard/<slug>/<lessonId>` directly, or switch lessons from the sidebar inside a lesson view.
 - **Lesson progress tracking**: `prisma/schema.prisma` includes a `LessonProgress` model, but `CourseSidebar` (`app/dashboard/_components/course-sidebar.tsx`) displays hardcoded text (`4/10 lessons`, `55% complete`), and the `Mark as complete` button in `app/dashboard/[slug]/[lessonId]/_components/CourseContent.tsx` has no click handler.
@@ -79,10 +78,10 @@ EliteMentor/
 │   ├── not-admin/                # Fallback page for non-admin users visiting /admin
 │   ├── payment/                  # Stripe checkout success & cancel pages
 │   ├── globals.css               # Tailwind CSS v4 styles and theme tokens
-│   └── layout.tsx                # Root layout with ThemeProvider, Toaster, and DemoNoticeDialog
+│   └── layout.tsx                # Root layout with ThemeProvider and Toaster
 ├── components/
 │   ├── file-uploader/            # Dropzone Uploader.tsx with XHR progress & S3 delete
-│   ├── general/                  # Shared UI (DemoNoticeDialog, EmptyState)
+│   ├── general/                  # Shared UI (EmptyState)
 │   ├── rich-text-editor/         # Tiptap editor, menubar, and JSON renderer
 │   ├── sidebar/                  # Admin sidebar, stat cards & Recharts enrollment chart
 │   └── ui/                       # Shadcn UI components
